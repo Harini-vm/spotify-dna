@@ -1,0 +1,159 @@
+// MusicDNA — Prisma Schema
+// PostgreSQL + Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── NextAuth Models ──────────────────────────────────────────────────────────
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Core User Model ──────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  spotifyId     String?   @unique
+
+  accounts      Account[]
+  sessions      Session[]
+  spotifyData   SpotifyData?
+  report        PersonalityReport?
+  shareCards    ShareCard[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Spotify Data ─────────────────────────────────────────────────────────────
+
+model SpotifyData {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Top content (stored as JSON arrays)
+  topArtists     Json // SpotifyArtist[]
+  topTracks      Json // SpotifyTrack[]
+  topGenres      Json // { genre: string; count: number }[]
+  recentlyPlayed Json // SpotifyTrack[]
+  audioFeatures  Json // AudioFeaturesAvg
+
+  // Computed stats
+  totalListeningMinutes Int    @default(0)
+  uniqueArtistCount     Int    @default(0)
+  uniqueGenreCount      Int    @default(0)
+  avgPopularityScore    Float  @default(0)
+
+  // Time range used for analysis
+  timeRange String @default("medium_term") // short_term | medium_term | long_term
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ─── Personality Report ───────────────────────────────────────────────────────
+
+model PersonalityReport {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Personality type
+  personalityType  String // e.g. "Cosmic Explorer"
+  personalityCode  String // e.g. "COSMIC_EXPLORER"
+  personalityDesc  String @db.Text
+
+  // Mood spectrum scores (0-100)
+  happinessScore     Float @default(0)
+  energyScore        Float @default(0)
+  confidenceScore    Float @default(0)
+  introspectionScore Float @default(0)
+  chaosScore         Float @default(0)
+  romanceScore       Float @default(0)
+
+  // Genre DNA
+  genreDna Json // { genre: string; percentage: number; color: string }[]
+
+  // Alter ego
+  alterEgoName      String
+  alterEgoDesc      String  @db.Text
+  alterEgoStrengths Json    // string[]
+  alterEgoWeakness  Json    // string[]
+  alterEgoQuote     String  @db.Text
+
+  // AI-generated report sections
+  whoYouAre        String @db.Text
+  emotionalProfile String @db.Text
+  socialEnergy     String @db.Text
+  creativityIndex  String @db.Text
+  hiddenTraits     String @db.Text
+  musicSuperpower  String @db.Text
+  musicWeakness    String @db.Text
+  idealConcert     String @db.Text
+  movieCharacter   String @db.Text
+
+  // Bonus
+  compatibilityScore Float?
+  celebrityTwin      String?
+  fictionalCharMatch String?
+
+  generatedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─── Share Cards ──────────────────────────────────────────────────────────────
+
+model ShareCard {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  cardType  String // "full" | "story_slide" | "mini"
+  slideNum  Int?   // for story mode slides
+  imageUrl  String? @db.Text // stored base64 or CDN URL
+
+  createdAt DateTime @default(now())
+}
